@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>南京三日：一场穿越六朝与民国的城市漫游</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+      background: #101014;
+      color: #f7efe3;
+    }
+
+    #map {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      background: #efe8d8;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        linear-gradient(90deg, rgba(9, 8, 12, 0.92) 0%, rgba(9, 8, 12, 0.75) 28%, rgba(9, 8, 12, 0.08) 58%, rgba(9, 8, 12, 0.05) 100%),
+        linear-gradient(180deg, rgba(9, 8, 12, 0.42), rgba(9, 8, 12, 0.02), rgba(9, 8, 12, 0.45));
+    }
+
+    .panel {
+      position: fixed;
+      left: 28px;
+      top: 24px;
+      bottom: 24px;
+      width: 390px;
+      z-index: 3;
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hero {
+      padding: 22px 22px 18px;
+      border: 1px solid rgba(236, 199, 130, 0.35);
+      border-radius: 22px;
+      background: rgba(24, 20, 22, 0.78);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      color: #ecc782;
+      background: rgba(236, 199, 130, 0.12);
+      border: 1px solid rgba(236, 199, 130, 0.3);
+      font-size: 13px;
+      letter-spacing: 1px;
+    }
+
+    h1 {
+      margin: 16px 0 10px;
+      font-size: 30px;
+      line-height: 1.18;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: rgba(247, 239, 227, 0.78);
+      font-size: 14px;
+      line-height: 1.75;
+    }
+
+    .story-list {
+      flex: 1;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .chapter {
+      position: relative;
+      margin-bottom: 12px;
+      padding: 16px 16px 15px 18px;
+      border-radius: 18px;
+      background: rgba(24, 20, 22, 0.72);
+      border: 1px solid rgba(255,255,255,0.11);
+      cursor: pointer;
+      transition: 0.25s ease;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.22);
+    }
+
+    .chapter:hover {
+      transform: translateX(4px);
+      border-color: rgba(236, 199, 130, 0.5);
+      background: rgba(42, 32, 28, 0.82);
+    }
+
+    .chapter.active {
+      border-color: rgba(236, 199, 130, 0.9);
+      background: linear-gradient(135deg, rgba(86, 50, 36, 0.92), rgba(24, 20, 22, 0.76));
+    }
+
+    .chapter .day {
+      color: #ecc782;
+      font-size: 12px;
+      letter-spacing: 1.5px;
+      font-weight: 700;
+    }
+
+    .chapter h2 {
+      margin: 8px 0 7px;
+      font-size: 19px;
+      line-height: 1.25;
+    }
+
+    .chapter p {
+      margin: 0;
+      color: rgba(247, 239, 227, 0.78);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .meta {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.1);
+      color: rgba(247,239,227,0.82);
+      font-size: 12px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    button {
+      border: none;
+      padding: 12px 10px;
+      border-radius: 15px;
+      cursor: pointer;
+      color: #21170f;
+      font-weight: 700;
+      background: linear-gradient(135deg, #ecc782, #d79349);
+      box-shadow: 0 10px 26px rgba(215, 147, 73, 0.28);
+    }
+
+    button.secondary {
+      color: #f7efe3;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: none;
+    }
+
+    .legend {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 3;
+      width: 280px;
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(20, 18, 20, 0.76);
+      border: 1px solid rgba(236, 199, 130, 0.32);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 14px 45px rgba(0,0,0,0.35);
+    }
+
+    .legend h3 {
+      margin: 0 0 10px;
+      font-size: 16px;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      color: rgba(247, 239, 227, 0.82);
+      line-height: 1.8;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #ecc782;
+      box-shadow: 0 0 0 4px rgba(236,199,130,0.18);
+    }
+
+    .line {
+      width: 26px;
+      height: 4px;
+      border-radius: 99px;
+      background: #d79349;
+    }
+
+    .popup-card {
+      width: 250px;
+    }
+
+    .popup-img {
+      height: 105px;
+      border-radius: 12px;
+      margin-bottom: 10px;
+      background:
+        radial-gradient(circle at 25% 25%, rgba(255,255,255,0.35), transparent 26%),
+        linear-gradient(135deg, #75482c, #d79349 50%, #35221d);
+    }
+
+    .popup-title {
+      margin: 0 0 6px;
+      font-size: 16px;
+      color: #29180d;
+    }
+
+    .popup-text {
+      margin: 0;
+      color: #4a3a2c;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 16px;
+    }
+
+    .leaflet-control-zoom {
+      margin-top: 24px !important;
+      margin-right: 24px !important;
+    }
+
+    .leaflet-control-attribution {
+      font-size: 10px;
+    }
+
+    @media (max-width: 760px) {
+      .panel {
+        width: calc(100% - 24px);
+        left: 12px;
+        right: 12px;
+        top: 12px;
+        bottom: auto;
+        max-height: 62vh;
+      }
+
+      .hero {
+        padding: 16px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+
+      .legend {
+        display: none;
+      }
+
+      .overlay {
+        background: linear-gradient(180deg, rgba(9,8,12,0.9), rgba(9,8,12,0.1));
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="map"></div>
+  <div class="overlay"></div>
+
+  <main class="panel">
+    <section class="hero">
+      <div class="tag">故事地图 · 南京三日游</div>
+      <h1>南京三日：一场穿越六朝与民国的城市漫游</h1>
+      <p class="subtitle">
+        以“到达南京—夜游秦淮—登临钟山—走进博物馆”为叙事线索，
+        通过地图缩放、路线推进和图层切换，完成一场空间叙事。
+      </p>
+    </section>
+
+    <section class="story-list">
+      <article class="chapter active" data-index="0">
+        <div class="day">序章 · 2026/5/2</div>
+        <h2>抵达南京：故事从城市入口开始</h2>
+        <p>地图从南京整体视角进入主城区，交代故事主体、时间和出发地点。</p>
+        <div class="meta">
+          <span class="pill">南京站</span>
+          <span class="pill">酒店</span>
+          <span class="pill">城市总览</span>
+        </div>
+      </article>
+
+      <article class="chapter" data-index="1">
+        <div class="day">第一幕 · 2026/5/2 夜</div>
+        <h2>秦淮灯影：从夫子庙走进老门东</h2>
+        <p>地图缩放至秦淮河片区，夜游路线被点亮，故事从“抵达”转入“体验”。</p>
+        <div class="meta">
+          <span class="pill">夫子庙</span>
+          <span class="pill">秦淮河</span>
+          <span class="pill">老门东</span>
+        </div>
+      </article>
+
+      <article class="chapter" data-index="2">
+        <div class="day">第二幕 · 2026/5/3</div>
+        <h2>城市记忆：从总统府到新街口</h2>
+        <p>视角移动到南京近代城市核心，路线串联民国记忆与现代商业中心。</p>
+        <div class="meta">
+          <span class="pill">总统府</span>
+          <span class="pill">1912街区</span>
+          <span class="pill">新街口</span>
+        </div>
+      </article>
+
+      <article class="chapter" data-index="3">
+        <div class="day">第三幕 · 2026/5/4 上午</div>
+        <h2>钟山高潮：明孝陵与中山陵</h2>
+        <p>地图飞向紫金山，切换为历史感更强的路线叙事，完成故事高潮。</p>
+        <div class="meta">
+          <span class="pill">明孝陵</span>
+          <span class="pill">中山陵</span>
+          <span class="pill">紫金山</span>
+        </div>
+      </article>
+
+      <article class="chapter" data-index="4">
+        <div class="day">尾声 · 2026/5/4 下午</div>
+        <h2>南京博物院：把三日路程收进一座馆</h2>
+        <p>地图回收至全路线视角，形成“城市—历史—个人行走”的完整闭环。</p>
+        <div class="meta">
+          <span class="pill">南京博物院</span>
+          <span class="pill">总路线</span>
+          <span class="pill">故事结尾</span>
+        </div>
+      </article>
+    </section>
+
+    <section class="controls">
+      <button onclick="nextChapter()">下一幕</button>
+      <button class="secondary" onclick="showOverview()">总览路线</button>
+    </section>
+  </main>
+
+  <aside class="legend">
+    <h3>地图叙事元素</h3>
+    <div class="legend-row"><span class="dot"></span> 关键故事地点，可点击查看细节</div>
+    <div class="legend-row"><span class="line"></span> 三日游路线，随章节逐段高亮</div>
+    <div class="legend-row">地图缩放、移动与路线变化共同推动故事发展</div>
+  </aside>
+
+  <script>
+    const points = [
+      {
+        name: "南京站",
+        coord: [32.0889, 118.7926],
+        desc: "旅程入口。故事主体从这里进入南京，地图由城市尺度转入个人行走尺度。"
+      },
+      {
+        name: "麒麟宝龙广场酒店",
+        coord: [32.0460, 118.9140],
+        desc: "住宿点位于江宁区北湾营街附近，是三日路线的生活锚点。"
+      },
+      {
+        name: "夫子庙",
+        coord: [32.0206, 118.7886],
+        desc: "秦淮河畔的夜色、商业与历史交织，是第一晚故事的开端。"
+      },
+      {
+        name: "老门东",
+        coord: [32.0066, 118.7916],
+        desc: "从夫子庙步行至老门东，完成从热闹街区到传统街巷的空间转换。"
+      },
+      {
+        name: "总统府",
+        coord: [32.0443, 118.7972],
+        desc: "民国历史的重要空间节点，承接南京近代城市记忆。"
+      },
+      {
+        name: "新街口",
+        coord: [32.0415, 118.7849],
+        desc: "南京现代商业中心，与历史景点形成古今对照。"
+      },
+      {
+        name: "明孝陵",
+        coord: [32.0597, 118.8481],
+        desc: "明代皇家陵寝，位于钟山风景区，是第三日历史叙事的高潮。"
+      },
+      {
+        name: "中山陵",
+        coord: [32.0647, 118.8579],
+        desc: "从明孝陵继续向东，历史时间从明代推进到近代。"
+      },
+      {
+        name: "南京博物院",
+        coord: [32.0396, 118.8308],
+        desc: "把三天所见的城市历史收束进博物馆，形成故事结尾。"
+      }
+    ];
+
+    const chapters = [
+      {
+        center: [32.062, 118.825],
+        zoom: 12,
+        route: [0, 1],
+        open: 0
+      },
+      {
+        center: [32.014, 118.790],
+        zoom: 15,
+        route: [1, 2, 3],
+        open: 2
+      },
+      {
+        center: [32.043, 118.790],
+        zoom: 15,
+        route: [1, 4, 5],
+        open: 4
+      },
+      {
+        center: [32.061, 118.853],
+        zoom: 15,
+        route: [1, 6, 7],
+        open: 6
+      },
+      {
+        center: [32.047, 118.822],
+        zoom: 13,
+        route: [1, 2, 3, 4, 5, 6, 7, 8],
+        open: 8
+      }
+    ];
+
+    const map = L.map("map", {
+      zoomControl: false
+    }).setView([32.06, 118.80], 12);
+
+    L.control.zoom({ position: "topright" }).addTo(map);
+
+    const lightLayer = L.tileLayer("https://webst0{s}.is.autonavi.com/appmaptile?style=7&x={x}&y={y}&z={z}", {
+      subdomains: ["1", "2", "3", "4"],
+      maxZoom: 18,
+      minZoom: 3,
+      tileSize: 256,
+      updateWhenIdle: false,
+      updateWhenZooming: true,
+      keepBuffer: 4,
+      detectRetina: false,
+      attribution: "高德地图"
+    }).addTo(map);
+
+    setTimeout(() => {
+      map.invalidateSize(true);
+    }, 500);
+
+    const markers = points.map((p, index) => {
+      const marker = L.circleMarker(p.coord, {
+        radius: 8,
+        color: "#fff4d6",
+        weight: 2,
+        fillColor: "#d79349",
+        fillOpacity: 0.95
+      }).addTo(map);
+
+      marker.bindPopup(`
+        <div class="popup-card">
+          <div class="popup-img"></div>
+          <h3 class="popup-title">${p.name}</h3>
+          <p class="popup-text">${p.desc}</p>
+        </div>
+      `);
+
+      marker.on("click", () => {
+        map.flyTo(p.coord, 15, { duration: 1.2 });
+      });
+
+      return marker;
+    });
+
+    let activeRoute = L.polyline([], {
+      color: "#d79349",
+      weight: 5,
+      opacity: 0.95,
+      lineCap: "round"
+    }).addTo(map);
+
+    let fullRoute = L.polyline(points.map(p => p.coord), {
+      color: "#7b5a3a",
+      weight: 2,
+      opacity: 0.35,
+      dashArray: "8 8"
+    }).addTo(map);
+
+    function setChapter(index) {
+      const chapter = chapters[index];
+      document.querySelectorAll(".chapter").forEach((el, i) => {
+        el.classList.toggle("active", i === index);
+      });
+
+      const coords = chapter.route.map(i => points[i].coord);
+      activeRoute.setLatLngs(coords);
+
+      map.flyTo(chapter.center, chapter.zoom, {
+        duration: 1.4,
+        easeLinearity: 0.25
+      });
+
+      setTimeout(() => {
+        markers[chapter.open].openPopup();
+      }, 900);
+
+      window.currentChapter = index;
+    }
+
+    function nextChapter() {
+      const next = ((window.currentChapter || 0) + 1) % chapters.length;
+      setChapter(next);
+    }
+
+    function showOverview() {
+      document.querySelectorAll(".chapter").forEach(el => el.classList.remove("active"));
+      activeRoute.setLatLngs(points.map(p => p.coord));
+      map.fitBounds(activeRoute.getBounds(), {
+        padding: [80, 80],
+        duration: 1.2
+      });
+      markers.forEach(m => m.closePopup());
+    }
+
+    document.querySelectorAll(".chapter").forEach(el => {
+      el.addEventListener("click", () => {
+        setChapter(Number(el.dataset.index));
+      });
+    });
+
+    setTimeout(() => setChapter(0), 600);
+  </script>
+</body>
+</html>
